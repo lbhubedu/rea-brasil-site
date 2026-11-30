@@ -11,6 +11,7 @@ import {
 } from "@/lib/prompt-builder";
 import { generatePromptWithAi, type RequestedProvider } from "@/lib/ai";
 import { getPromptBySlug } from "@/lib/data";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -23,38 +24,19 @@ const allowedProviders: RequestedProvider[] = [
   "template",
 ];
 
-const hits = new Map<string, number[]>();
-
-function rateLimited(key: string): boolean {
-  const now = Date.now();
-  const windowMs = 60_000;
-  const recent = (hits.get(key) ?? []).filter((time) => now - time < windowMs);
-  if (recent.length >= 6) {
-    hits.set(key, recent);
-    return true;
-  }
-  recent.push(now);
-  hits.set(key, recent);
-  return false;
-}
-
 function values(options: readonly { value: string }[]): string[] {
   return options.map((option) => option.value);
 }
 
 export async function POST(request: Request) {
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    request.headers.get("x-real-ip") ??
-    "local";
-
-  if (rateLimited(ip)) {
+  const limit = rateLimit(request, "generate", 6, 60_000);
+  if (!limit.ok) {
     return Response.json(
       {
         error:
           "Muitas gerações em pouco tempo. Espere um minuto e tente de novo — as APIs gratuitas também têm limite.",
       },
-      { status: 429 },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
     );
   }
 

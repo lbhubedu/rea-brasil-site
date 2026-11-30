@@ -30,8 +30,9 @@ export function LibraryCover({ count }: { count: number }) {
           </div>
         </div>
         <figure className="blueprint">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/images/reap-blueprint.webp"
+            src="/images/reap-blueprint.svg"
             alt="Ilustração técnica de um processador, seu encaixe e a placa de circuito vistos em camadas separadas."
             width="1250"
             height="703"

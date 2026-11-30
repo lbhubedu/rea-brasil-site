@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SubscribeForm } from "./subscribe-form";
 
 const columns = [
   {
@@ -7,7 +8,8 @@ const columns = [
       { href: "/construcoes", label: "Todas as construções" },
       { href: "/categorias", label: "15 casos de uso" },
       { href: "/repositorios", label: "100 repositórios ativos" },
-      { href: "/construcoes?ordem=destaques", label: "Escolhas do editor" },
+      { href: "/ferramentas", label: "Comparar 11 ferramentas" },
+      { href: "/novidades", label: "Novidades (releases)" },
       { href: "/enviar", label: "Enviar uma construção" },
     ],
   },
@@ -19,6 +21,7 @@ const columns = [
       { href: "/prompts", label: "Biblioteca de prompts" },
       { href: "/prompts/guia", label: "Guia e pacotes REAP" },
       { href: "/gerador", label: "Gerador com IA" },
+      { href: "/duvidas", label: "Tirar dúvidas (IA)" },
       { href: "/glossario", label: "Glossário sem jargão" },
     ],
   },
@@ -57,6 +60,10 @@ export function SiteFooter() {
             >
               Gerar meu prompt agora
             </Link>
+            <div className="mt-8 max-w-md border-t border-paper/15 pt-6">
+              <p className="u-label-sm text-paper/60">Receba novos prompts e construções</p>
+              <SubscribeForm />
+            </div>
           </div>
 
           <div className="grid gap-8 sm:grid-cols-3">

@@ -1,6 +1,7 @@
 import { db } from "@/db";
 import { submissions } from "@/db/schema";
 import { getCategoriesWithCounts } from "@/lib/data";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,14 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const limit = rateLimit(request, "submissions", 5, 300_000);
+  if (!limit.ok) {
+    return Response.json(
+      { error: "Muitos envios seguidos. Aguarde alguns minutos antes de enviar outro." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
+
   let payload: Record<string, unknown>;
   try {
     payload = (await request.json()) as Record<string, unknown>;

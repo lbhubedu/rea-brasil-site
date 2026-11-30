@@ -23,17 +23,11 @@ async function seed() {
     await db.insert(categories).values(categorySeed).onConflictDoNothing();
   }
 
-  const [buildRow] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(builds);
-
-  if ((buildRow?.count ?? 0) === 0) {
-    const existing = await db.select({ slug: builds.slug }).from(builds);
-    const known = new Set(existing.map((row) => row.slug));
-    const missing = buildSeed.filter((build) => !known.has(build.slug));
-    if (missing.length > 0) {
-      await db.insert(builds).values(missing).onConflictDoNothing();
-    }
+  const existingBuilds = await db.select({ slug: builds.slug }).from(builds);
+  const knownBuilds = new Set(existingBuilds.map((row) => row.slug));
+  const missingBuilds = buildSeed.filter((build) => !knownBuilds.has(build.slug));
+  if (missingBuilds.length > 0) {
+    await db.insert(builds).values(missingBuilds).onConflictDoNothing();
   }
 
   // As mesmas chaves mantêm os links e os modelos do gerador já existentes.

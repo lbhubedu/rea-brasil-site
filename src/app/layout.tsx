@@ -37,13 +37,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR">
       <head>
-        <link
-          rel="preload"
-          href="/fonts/space-grotesk.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
         <meta name="theme-color" content="#F5F5F2" />
       </head>
       <body className="min-h-dvh bg-paper font-sans text-ink antialiased">

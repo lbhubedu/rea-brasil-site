@@ -4,6 +4,7 @@ import { useState } from "react";
 
 export function SubscribeForm() {
   const [email, setEmail] = useState("");
+  const [website, setWebsite] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
   const [message, setMessage] = useState<string | null>(null);
 
@@ -15,7 +16,7 @@ export function SubscribeForm() {
       const response = await fetch("/api/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, website }),
       });
       const data = (await response.json()) as { message?: string; error?: string };
       if (!response.ok) {
@@ -34,6 +35,16 @@ export function SubscribeForm() {
 
   return (
     <form onSubmit={handleSubmit} className="mt-4">
+      <input
+        type="text"
+        name="website"
+        value={website}
+        onChange={(event) => setWebsite(event.target.value)}
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        className="sr-only"
+      />
       <div className="flex flex-col gap-2 sm:flex-row">
         <label htmlFor="email-alertas" className="sr-only">
           Seu e-mail

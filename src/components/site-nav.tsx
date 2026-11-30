@@ -9,6 +9,9 @@ const primary = [
   ["/construcoes", "Construções"],
 ] as const;
 const resources = [
+  ["/novidades", "Novidades (releases)", "spark"],
+  ["/duvidas", "Tirar dúvidas (IA)", "compass"],
+  ["/ferramentas", "Comparar ferramentas", "layers"],
   ["/comecar", "Guia para iniciantes", "compass"],
   ["/prompts/guia", "Guia da coleção REAP", "book"],
   ["/prompts/guia#pacotes", "Pacotes para agentes", "package"],
