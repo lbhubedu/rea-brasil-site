@@ -1,36 +1,113 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, ChevronUp, RotateCcw, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
-import type { ReaPrompt } from "@/data/prompts";
-import { getPromptSection } from "@/data/prompts";
-import { CopyButton, DownloadButton } from "./copy-button";
+import type { Prompt } from "@/db/schema";
+import { CopyButton } from "@/components/copy-button";
+import { Pill } from "@/components/ui";
 
-export function PromptCard({ prompt, defaultOpen = false }: { prompt: ReaPrompt; defaultOpen?: boolean }) {
-  const [open, setOpen] = useState(defaultOpen);
+function labelFor(token: string): string {
+  return token.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+export function PromptCard({ prompt, compact = false }: { prompt: Prompt; compact?: boolean }) {
   const [values, setValues] = useState<Record<string, string>>({});
-  const fields = useMemo(() => [...new Set(Array.from(prompt.template.matchAll(/<([^>]+)>/g), (match) => match[1]))], [prompt.template]);
-  const completed = fields.filter((field) => values[field]?.trim()).length;
-  const filled = prompt.template.replace(/<([^>]+)>/g, (_, field: string) => values[field]?.trim() || `<${field}>`);
-  const section = getPromptSection(prompt.section);
-  return <article id={prompt.id} className={`flex scroll-mt-24 flex-col border border-ink bg-paper ${open ? "md:col-span-2" : ""}`}>
-    <div className="flex-1 p-5 md:p-6">
-      <div className="mono flex flex-wrap items-center justify-between gap-2 text-[9px]"><span className="text-cobalt">{section?.number} • {section?.title}</span><span className="text-ink/45">{prompt.level}</span></div>
-      <h3 className="display-medium mt-4 text-[27px] leading-tight">{prompt.title}</h3>
-      <p className="mt-3 text-sm leading-relaxed text-ink/65">{prompt.summary}</p>
-      {!open && <p className="pre-prompt mt-5 line-clamp-5 border-t border-ink/15 pt-4 text-[11px] text-ink/55">{prompt.template}</p>}
-      {open && <div className="mt-6">
-        {fields.length > 0 && <fieldset className="border border-ink bg-white p-4"><legend className="mono bg-paper px-2 text-[10px]">PREENCHA OS CAMPOS</legend><div className="grid gap-4 md:grid-cols-2">{fields.map((field, index) => <div key={field} className={field.length > 40 ? "md:col-span-2" : ""}><label htmlFor={`${prompt.id}-${index}`} className="mono mb-1.5 block break-words text-[9px] normal-case tracking-normal">{field}</label>{field.length > 45 ? <textarea id={`${prompt.id}-${index}`} value={values[field] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [field]: event.target.value }))} className="poster-input min-h-24 text-sm" placeholder={`Digite: ${field.toLowerCase()}`} /> : <input id={`${prompt.id}-${index}`} value={values[field] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [field]: event.target.value }))} className="poster-input text-sm" placeholder={`Digite: ${field.toLowerCase()}`} />}</div>)}</div></fieldset>}
-        <div className="mt-4 border border-ink bg-ink p-5 text-white"><p className="mono mb-3 text-[9px] text-white/50">PRÉVIA ATUALIZADA</p><div className="pre-prompt text-white/90">{filled}</div></div>
-      </div>}
-    </div>
-    <div className="border-t border-ink/20 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className="mono inline-flex items-center gap-2 text-cobalt hover:underline">{open ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}{open ? "Recolher" : fields.length ? "Personalizar" : "Ver prompt"}</button>
-        <span className="mono text-[9px] text-ink/45">{fields.length ? `${completed} de ${fields.length} preenchidos` : "Pronto para usar"}</span>
+
+  const tokens = useMemo(() => {
+    const found = prompt.template.match(/\{\{([a-z0-9_]+)\}\}/g) ?? [];
+    return Array.from(new Set(found.map((token) => token.slice(2, -2))));
+  }, [prompt.template]);
+
+  const filled = tokens.filter((token) => (values[token] ?? "").trim().length > 0).length;
+
+  const assembled = useMemo(
+    () =>
+      prompt.template.replace(/\{\{([a-z0-9_]+)\}\}/g, (_match, token: string) => {
+        const value = values[token]?.trim();
+        return value ? value : `<${token.replace(/_/g, " ")}>`;
+      }),
+    [prompt.template, values],
+  );
+
+  const parts = prompt.template.split(/(\{\{[a-z0-9_]+\}\})/g);
+
+  return (
+    <article className="flex h-full flex-col border-2 border-ink bg-paper">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/20 px-4 py-2.5">
+        <div className="flex items-center gap-2">
+          <Pill tone="ink">{prompt.category}</Pill>
+          <span className="u-label-sm text-ink/50">{prompt.level}</span>
+        </div>
+        <span className="u-label-sm text-ink/50">
+          {filled} de {tokens.length} preenchidos
+        </span>
+      </header>
+
+      <div className="flex flex-1 flex-col p-4 sm:p-5">
+        <h3 className="font-display text-xl font-bold leading-tight tracking-tight sm:text-2xl">
+          {prompt.title}
+        </h3>
+        <p className="mt-2 text-sm leading-relaxed text-ink/65">
+          <span className="u-label-sm mr-1.5 text-cobalt">Entrega</span>
+          {prompt.goal}
+        </p>
+
+        <div className="mt-4 border border-ink/25 bg-white p-3.5 sm:p-4">
+          <p className="u-label-sm mb-2 text-ink/45">Prompt — preencha os campos em azul</p>
+          <p className="u-mono text-[13px] leading-7 text-ink/85">
+            {parts.map((part, index) => {
+              const match = part.match(/^\{\{([a-z0-9_]+)\}\}$/);
+              if (!match) return <span key={`${index}-text`}>{part}</span>;
+              const token = match[1];
+              return (
+                <input
+                  key={`${index}-${token}`}
+                  value={values[token] ?? ""}
+                  onChange={(event) =>
+                    setValues((current) => ({ ...current, [token]: event.target.value }))
+                  }
+                  placeholder={`<${token.replace(/_/g, " ")}>`}
+                  aria-label={`Preencha: ${labelFor(token)}`}
+                  className="mx-1 inline-block w-full max-w-[15rem] border-b-2 border-cobalt bg-cobalt-dim/60 px-1.5 py-0.5 font-mono text-[13px] text-ink placeholder:text-cobalt/60 focus:bg-white"
+                />
+              );
+            })}
+          </p>
+        </div>
+
+        <details className="mt-3 group">
+          <summary className="u-label cursor-pointer text-ink/60 u-ease hover:text-cobalt">
+            Ver prompt montado
+          </summary>
+          <pre className="u-mono mt-2 max-h-56 overflow-auto whitespace-pre-wrap border border-ink/20 bg-cloud p-3 text-[12px] leading-5">
+            {assembled}
+          </pre>
+        </details>
+
+        {!compact ? (
+          <p className="u-mono mt-3 border-l-4 border-cobalt pl-3 text-xs leading-relaxed text-ink/65">
+            <span className="u-label-sm mr-1 text-ink">Dica</span>
+            {prompt.tip}
+          </p>
+        ) : null}
+
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
+          <CopyButton text={assembled} label="Copiar prompt" copiedLabel="Prompt copiado" variant="ink" />
+          <button
+            type="button"
+            onClick={() => setValues({})}
+            className="u-label inline-flex min-h-11 items-center border border-ink/40 px-4 py-3 text-ink/70 u-ease hover:border-ink hover:bg-cloud hover:text-ink"
+          >
+            Limpar
+          </button>
+          <Link
+            href={`/gerador?modelo=${prompt.slug}`}
+            className="u-label inline-flex min-h-11 items-center px-2 py-3 text-cobalt u-ease hover:underline"
+          >
+            Personalizar com IA →
+          </Link>
+        </div>
       </div>
-      {open && <div className="mt-4 flex flex-wrap gap-2"><CopyButton text={filled} /><DownloadButton text={filled} filename={`${prompt.id}.md`} /><Link href={`/gerador?recurso=${encodeURIComponent(prompt.title)}`} className="mono inline-flex items-center gap-2 border border-cobalt bg-cobalt-dim px-4 py-2 text-cobalt hover:bg-cobalt hover:text-white"><Sparkles size={14} aria-hidden="true" />Adaptar com IA</Link>{fields.length > 0 && <button type="button" onClick={() => setValues({})} className="mono inline-flex items-center gap-2 px-3 py-2 text-ink/55 hover:text-cobalt"><RotateCcw size={14} aria-hidden="true" />Limpar campos</button>}</div>}
-    </div>
-  </article>;
+    </article>
+  );
 }

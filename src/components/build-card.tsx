@@ -1,31 +1,77 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
-import type { Build } from "@/data/catalog";
-import { getCategory } from "@/data/catalog";
-import { VoteButton } from "./vote-button";
+import type { Build } from "@/db/schema";
+import { Pill } from "@/components/ui";
 
-export function BuildCard({ build, priority = false, votes = 0 }: { build: Build; priority?: boolean; votes?: number }) {
-  const category = getCategory(build.category);
-  return <article className="interactive-block group flex h-full flex-col border border-ink bg-paper">
-    <Link href={`/builds/${build.slug}`} className="block overflow-hidden" tabIndex={-1} aria-hidden="true">
-      {/* As imagens são as mesmas servidas nas fontes originais do diretório. */}
-      <img src={build.image} alt="" loading={priority ? "eager" : "lazy"} className="build-image transition-transform duration-500 group-hover:scale-[1.015]" />
-    </Link>
-    <div className="flex flex-1 flex-col p-5">
-      <div className="mono flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-ink/60">
-        {build.featured && <span className="bg-cobalt px-2 py-0.5 text-white">Destaque</span>}
-        <Link href={`/categories/${build.category}`} className="text-cobalt hover:underline">● {category?.shortName ?? build.category}</Link>
-        <span>{build.sourceType}</span>
+export function BuildCard({
+  build,
+  categoryName,
+  index,
+}: {
+  build: Build;
+  categoryName?: string;
+  index?: number;
+}) {
+  const metrics = build.metrics ?? [];
+
+  return (
+    <article className="group relative flex h-full flex-col border border-ink bg-paper u-ease hover:-translate-y-0.5 hover:bg-cobalt-dim">
+      <div className="flex items-center justify-between gap-2 border-b border-ink/20 px-4 py-2.5">
+        <div className="flex items-center gap-2">
+          <span className="u-label-sm text-ink/55">
+            {typeof index === "number" ? String(index).padStart(2, "0") : "●"}{" "}
+            {categoryName ?? build.categorySlug}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          {build.pick ? <Pill tone="cobalt">Escolha do editor</Pill> : null}
+          <Pill>{build.sourceType}</Pill>
+        </div>
       </div>
-      <h3 className="display-medium shift-title mt-4 text-[26px] leading-[1.02]"><Link href={`/builds/${build.slug}`} className="hover:text-cobalt">{build.title}</Link></h3>
-      <p className="pretty-text mt-4 flex-1 text-sm leading-relaxed text-ink/70">{build.summary}</p>
-      {build.facts && build.facts.length > 0 && <dl className="mt-5 grid grid-cols-1 gap-1 border-t border-ink/15 pt-3 text-[11px] text-ink/60 sm:grid-cols-2">
-        {build.facts.slice(0, 2).map((fact) => <div key={fact} className="flex gap-2"><dt className="sr-only">Detalhe</dt><dd>— {fact}</dd></div>)}
-      </dl>}
-      <div className="mt-5 flex items-end justify-between gap-3 border-t border-ink/20 pt-4">
-        <div className="min-w-0"><p className="truncate text-xs font-semibold">{build.author}</p><a href={build.source} target="_blank" rel="noopener noreferrer" className="mono mt-1 inline-flex items-center gap-1 text-[9px] text-ink/50 hover:text-cobalt">Abrir fonte <ArrowUpRight size={11} aria-hidden="true" /><span className="sr-only"> de {build.title} em nova aba</span></a></div>
-        <VoteButton slug={build.slug} initialVotes={votes} compact />
+
+      <div className="flex flex-1 flex-col p-4 sm:p-5">
+        <h3 className="font-display text-lg font-bold leading-tight tracking-tight sm:text-xl">
+          <Link href={`/construcoes/${build.slug}`} className="u-ease group-hover:text-cobalt">
+            {build.name}
+          </Link>
+        </h3>
+        <p className="mt-2.5 line-clamp-3 text-sm leading-relaxed text-ink/70">{build.summary}</p>
+
+        {metrics.length > 0 ? (
+          <dl className="mt-4 grid grid-cols-2 gap-px border border-ink/20 bg-ink/15">
+            {metrics.slice(0, 2).map((metric) => (
+              <div key={metric.label} className="bg-paper/70 px-2.5 py-2">
+                <dt className="u-label-sm text-ink/50">{metric.label}</dt>
+                <dd className="mt-0.5 text-xs font-medium leading-snug">{metric.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+
+        <div className="mt-auto flex items-center justify-between gap-2 pt-4">
+          <p className="u-label-sm truncate text-ink/60">
+            {build.authorName}
+            {build.authorHandle ? ` · ${build.authorHandle}` : ""}
+          </p>
+          <div className="flex shrink-0 items-center gap-3">
+            <a
+              href={build.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="u-label-sm text-ink u-ease hover:text-cobalt hover:underline"
+              aria-label={`Abrir a fonte externa de ${build.name}`}
+            >
+              Fonte ↗
+            </a>
+            <Link
+              href={`/construcoes/${build.slug}`}
+              className="u-label-sm text-cobalt u-ease hover:underline"
+              aria-label={`Ver detalhes de ${build.name}`}
+            >
+              Detalhes →
+            </Link>
+          </div>
+        </div>
       </div>
-    </div>
-  </article>;
+    </article>
+  );
 }

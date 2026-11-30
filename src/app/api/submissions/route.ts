@@ -1,27 +1,91 @@
 import { db } from "@/db";
 import { submissions } from "@/db/schema";
-import { categories } from "@/data/catalog";
+import { getCategoriesWithCounts } from "@/lib/data";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  try {
+    const [categories] = await Promise.all([getCategoriesWithCounts()]);
+    return Response.json(
+      {
+        categories: categories.map((category) => ({
+          slug: category.slug,
+          name: category.name,
+          total: category.total,
+        })),
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch {
+    return Response.json({ error: "Catálogo indisponível." }, { status: 500 });
+  }
+}
 
 export async function POST(request: Request) {
+  let payload: Record<string, unknown>;
   try {
-    const body = await request.json() as Record<string, unknown>;
-    const text = (key: string, max: number) => typeof body[key] === "string" ? (body[key] as string).trim().slice(0, max) : "";
-    const url = text("url", 1000);
-    const title = text("title", 180);
-    const description = text("description", 1800);
-    const category = text("category", 80);
-    const author = text("author", 120);
-    const email = text("email", 254);
-    let parsed: URL;
-    try { parsed = new URL(url); } catch { return Response.json({ error: "Cole um link completo, começando com https://" }, { status: 400 }); }
-    if (!["http:", "https:"].includes(parsed.protocol)) return Response.json({ error: "O link precisa usar HTTP ou HTTPS." }, { status: 400 });
-    if (title.length < 3 || description.length < 40) return Response.json({ error: "Informe um título e uma descrição com pelo menos 40 caracteres." }, { status: 400 });
-    if (!categories.some((item) => item.slug === category)) return Response.json({ error: "Escolha uma categoria válida." }, { status: 400 });
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Response.json({ error: "Revise o e-mail informado." }, { status: 400 });
-    const [saved] = await db.insert(submissions).values({ url, title, description, category, author, email }).returning({ id: submissions.id, status: submissions.status });
-    return Response.json({ ok: true, id: saved?.id, status: saved?.status, message: "Projeto recebido. Ele agora está na fila de leitura e revisão." }, { status: 201 });
-  } catch (error) {
-    console.error("submission", error);
-    return Response.json({ error: "Não foi possível enviar agora. Tente novamente." }, { status: 500 });
+    payload = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return Response.json({ error: "Envie um JSON válido." }, { status: 400 });
+  }
+
+  const name = String(payload.name ?? "").trim();
+  const url = String(payload.url ?? "").trim();
+  const categorySlug = String(payload.categorySlug ?? "").trim();
+  const summary = String(payload.summary ?? "").trim();
+  const authorName = String(payload.authorName ?? "").trim();
+  const contact = String(payload.contact ?? "").trim();
+
+  if (name.length < 3) {
+    return Response.json({ error: "Informe o nome da construção." }, { status: 400 });
+  }
+  if (!/^https?:\/\/.+\..+/.test(url)) {
+    return Response.json(
+      { error: "Informe um link válido, começando com http:// ou https://." },
+      { status: 400 },
+    );
+  }
+  if (summary.length < 20) {
+    return Response.json(
+      { error: "Conte em pelo menos 20 caracteres o que a construção faz." },
+      { status: 400 },
+    );
+  }
+  if (authorName.length < 2) {
+    return Response.json({ error: "Informe quem construiu." }, { status: 400 });
+  }
+
+  try {
+    const catalog = await getCategoriesWithCounts();
+    if (!catalog.some((category) => category.slug === categorySlug)) {
+      return Response.json({ error: "Escolha uma categoria válida." }, { status: 400 });
+    }
+
+    const [created] = await db
+      .insert(submissions)
+      .values({
+        name,
+        url,
+        categorySlug,
+        summary,
+        authorName,
+        contact: contact || null,
+      })
+      .returning();
+
+    return Response.json(
+      {
+        submission: created,
+        message:
+          "Recebido! Sua construção entrou na fila de revisão. Ela aparece aqui depois que a curadoria confere o link e as evidências.",
+      },
+      { status: 201 },
+    );
+  } catch {
+    return Response.json(
+      { error: "Não conseguimos salvar agora. Tente novamente em instantes." },
+      { status: 500 },
+    );
   }
 }
