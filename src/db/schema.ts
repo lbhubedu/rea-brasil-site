@@ -52,7 +52,7 @@ export const prompts = pgTable("prompts", {
   position: integer("position").notNull().default(0),
 });
 
-export const generatedPrompts = pgTable("generated_prompts", {
+export const generatedPrompts = pgTable("reap_generated_prompts", {
   id: serial("id").primaryKey(),
   targetName: text("target_name").notNull(),
   targetType: text("target_type").notNull(),
@@ -67,7 +67,7 @@ export const generatedPrompts = pgTable("generated_prompts", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const submissions = pgTable("submissions", {
+export const submissions = pgTable("reap_submissions", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   url: text("url").notNull(),

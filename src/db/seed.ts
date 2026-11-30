@@ -1,99 +1,59 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import {
-  builds,
-  categories,
-  prompts,
-  repositories,
-  repositoryCategories,
-} from "@/db/schema";
-import { buildSeed, categorySeed } from "@/db/seed-data";
-import { librarySeed } from "@/db/reap-collection";
-import { awesomeCategorySeed } from "@/db/awesome-categories";
-import { repositorySeed } from "@/db/awesome-seed";
 
-let seedPromise: Promise<void> | null = null;
+let runtimeTablesPromise: Promise<void> | null = null;
 
-async function seed() {
-  const [categoryRow] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(categories);
+async function bootstrapRuntimeTables() {
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS reap_generated_prompts (
+      id serial PRIMARY KEY,
+      target_name text NOT NULL,
+      target_type text NOT NULL,
+      goal text NOT NULL,
+      stack text,
+      level text NOT NULL,
+      template_slug text,
+      prompt_text text NOT NULL,
+      provider text NOT NULL,
+      model text,
+      note text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )
+  `);
 
-  if ((categoryRow?.count ?? 0) === 0) {
-    await db.insert(categories).values(categorySeed).onConflictDoNothing();
-  }
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS reap_submissions (
+      id serial PRIMARY KEY,
+      name text NOT NULL,
+      url text NOT NULL,
+      category_slug text NOT NULL,
+      summary text NOT NULL,
+      author_name text NOT NULL,
+      contact text,
+      status text NOT NULL DEFAULT 'em análise',
+      created_at timestamptz NOT NULL DEFAULT now()
+    )
+  `);
 
-  const existingBuilds = await db.select({ slug: builds.slug }).from(builds);
-  const knownBuilds = new Set(existingBuilds.map((row) => row.slug));
-  const missingBuilds = buildSeed.filter((build) => !knownBuilds.has(build.slug));
-  if (missingBuilds.length > 0) {
-    await db.insert(builds).values(missingBuilds).onConflictDoNothing();
-  }
-
-  // As mesmas chaves mantêm os links e os modelos do gerador já existentes.
-  await db
-    .insert(prompts)
-    .values(librarySeed)
-    .onConflictDoUpdate({
-      target: prompts.slug,
-      set: {
-        title: sql`excluded.title`,
-        category: sql`excluded.category`,
-        level: sql`excluded.level`,
-        goal: sql`excluded.goal`,
-        template: sql`excluded.template`,
-        tip: sql`excluded.tip`,
-        position: sql`excluded.position`,
-        chapter: sql`excluded.chapter`,
-        collection: sql`excluded.collection`,
-        adapted: sql`excluded.adapted`,
-      },
-      setWhere: sql`(${prompts.title}, ${prompts.category}, ${prompts.level}, ${prompts.goal}, ${prompts.template}, ${prompts.tip}, ${prompts.position}, ${prompts.chapter}, ${prompts.collection}, ${prompts.adapted}) IS DISTINCT FROM (excluded.title, excluded.category, excluded.level, excluded.goal, excluded.template, excluded.tip, excluded.position, excluded.chapter, excluded.collection, excluded.adapted)`,
-    });
-
-  const existingRepositoryCategories = await db
-    .select({ slug: repositoryCategories.slug })
-    .from(repositoryCategories);
-  const knownRepositoryCategories = new Set(
-    existingRepositoryCategories.map((row) => row.slug),
-  );
-  const missingRepositoryCategories = awesomeCategorySeed.filter(
-    (category) => !knownRepositoryCategories.has(category.slug),
-  );
-  if (missingRepositoryCategories.length > 0) {
-    await db
-      .insert(repositoryCategories)
-      .values(missingRepositoryCategories)
-      .onConflictDoNothing();
-  }
-
-  const existingRepositories = await db
-    .select({ fullName: repositories.fullName })
-    .from(repositories);
-  const knownRepositories = new Set(
-    existingRepositories.map((row) => row.fullName),
-  );
-  const missingRepositories = repositorySeed.filter(
-    (repository) => !knownRepositories.has(repository.fullName),
-  );
-  if (missingRepositories.length > 0) {
-    await db
-      .insert(repositories)
-      .values(missingRepositories)
-      .onConflictDoNothing();
-  }
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS subscribers (
+      id serial PRIMARY KEY,
+      email text NOT NULL UNIQUE,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )
+  `);
 }
 
 /**
- * Garante que o catálogo espelhado exista no banco.
- * Seguro para chamar em qualquer renderização de servidor.
+ * Garante de forma idempotente que as tabelas mutáveis existam no PostgreSQL
+ * sem colidir com tabelas legadas e sem exigir migração manual antes do deploy.
  */
-export function ensureSeeded(): Promise<void> {
-  if (!seedPromise) {
-    seedPromise = seed().catch((error) => {
-      seedPromise = null;
+export function ensureRuntimeTables(): Promise<void> {
+  if (!runtimeTablesPromise) {
+    runtimeTablesPromise = bootstrapRuntimeTables().catch((error) => {
+      runtimeTablesPromise = null;
       throw error;
     });
   }
-  return seedPromise;
+  return runtimeTablesPromise;
 }
