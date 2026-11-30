@@ -26,20 +26,20 @@ Copie `.env.example` para `.env.local` em desenvolvimento:
 
 | Variável | Uso |
 | --- | --- |
-| `DATABASE_URL` | String de conexão PostgreSQL (ex.: Neon pooled). O `next build` funciona sem ela; o banco é exigido em runtime nas rotas dinâmicas. |
+| `DATABASE_URL` | String de conexão PostgreSQL (ex.: Neon pooled). Opcional para navegação no catálogo (servido em memória); usada para salvar histórico do gerador, submissões e newsletter. |
 | `NEXT_PUBLIC_SITE_URL` | URL pública (ex.: `https://rea-brasil-site.vercel.app`) para `robots.txt` e `sitemap.xml`. |
 
 ## Desenvolvimento e banco de dados
 
-> **Atenção ao migrar da `main` anterior:** este schema usa `serial` e tabelas de catálogo (`categories`, `builds`, `prompts`, `repository_categories`, `repositories`) diferentes do schema anterior baseado em `uuid`. Ao testar em preview na Vercel, use um **Neon branch** separado ou um banco limpo antes de rodar `npm run db:push`.
+Os catálogos estáticos (104 roteiros REAP + complementares, 73 construções, 15 categorias e 100 repositórios) são servidos diretamente em memória, sem consultas ao banco por pageview. As tabelas mutáveis (`reap_generated_prompts`, `reap_submissions` e `subscribers`) são criadas automaticamente (`CREATE TABLE IF NOT EXISTS`) no primeiro acesso, preservando eventuais tabelas legadas no Neon.
 
 ```bash
 npm ci              # instala dependências fixadas
-npm run db:push     # cria as tabelas no DATABASE_URL configurado
-npm run dev         # servidor local (o primeiro acesso popula o seed automaticamente)
+npm run dev         # servidor local
 npm run lint        # eslint
 npm run typecheck   # tsc --noEmit
 npm run build       # build de produção (funciona sem DATABASE_URL)
+npm run db:push     # opcional: aplica schema via drizzle-kit
 ```
 
 Testes E2E (requer servidor rodando com PostgreSQL e `@playwright/test` instalado):

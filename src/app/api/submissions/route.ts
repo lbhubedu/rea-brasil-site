@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import { submissions } from "@/db/schema";
+import { ensureRuntimeTables } from "@/db/seed";
 import { getCategoriesWithCounts } from "@/lib/data";
 import { rateLimit } from "@/lib/rate-limit";
 
@@ -71,6 +72,7 @@ export async function POST(request: Request) {
       return Response.json({ error: "Escolha uma categoria válida." }, { status: 400 });
     }
 
+    await ensureRuntimeTables();
     const [created] = await db
       .insert(submissions)
       .values({

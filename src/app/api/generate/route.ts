@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import { generatedPrompts } from "@/db/schema";
+import { ensureRuntimeTables } from "@/db/seed";
 import {
   buildPersonalizedPrompt,
   buildSystemInstruction,
@@ -154,25 +155,28 @@ export async function POST(request: Request) {
       });
 
   let id: number | null = null;
-  try {
-    const [saved] = await db
-      .insert(generatedPrompts)
-      .values({
-        targetName,
-        targetType,
-        goal,
-        stack: stack || null,
-        level,
-        templateSlug: templateSlug || null,
-        promptText: result.prompt,
-        provider: result.provider,
-        model: result.model,
-        note: result.note,
-      })
-      .returning({ id: generatedPrompts.id });
-    id = saved?.id ?? null;
-  } catch {
-    id = null;
+  if (process.env.DATABASE_URL) {
+    try {
+      await ensureRuntimeTables();
+      const [saved] = await db
+        .insert(generatedPrompts)
+        .values({
+          targetName,
+          targetType,
+          goal,
+          stack: stack || null,
+          level,
+          templateSlug: templateSlug || null,
+          promptText: result.prompt,
+          provider: result.provider,
+          model: result.model,
+          note: result.note,
+        })
+        .returning({ id: generatedPrompts.id });
+      id = saved?.id ?? null;
+    } catch {
+      id = null;
+    }
   }
 
   return Response.json(

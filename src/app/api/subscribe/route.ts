@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import { subscribers } from "@/db/schema";
+import { ensureRuntimeTables } from "@/db/seed";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +34,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    await ensureRuntimeTables();
     await db.insert(subscribers).values({ email }).onConflictDoNothing();
     return Response.json({
       message:
