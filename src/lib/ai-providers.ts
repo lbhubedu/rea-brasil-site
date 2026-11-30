@@ -55,10 +55,13 @@ async function chat(url: string, model: string, system: string, user: string, ti
 // gratuitos (200 req/h por IP); a API clássica da Pollinations permite texto
 // anônimo espaçado (mínimo ~30s entre chamadas, por IP). Nenhum dos dois é
 // garantido; a chamadora precisa tratar falha e nunca inventar conteúdo.
-const KILO_ENDPOINT = "https://ai-gateway.kilo.ai/api/v1/chat/completions";
-const KILO_MODEL = "kilo-auto/free";
-const POLLINATIONS_ENDPOINT = "https://text.pollinations.ai/openai";
-const POLLINATIONS_MODEL = "openai-fast";
+const KILO_ENDPOINT = process.env.KILO_GATEWAY_URL
+  ? `${process.env.KILO_GATEWAY_URL.replace(/\/$/, "")}/chat/completions`
+  : "https://ai-gateway.kilo.ai/api/v1/chat/completions";
+const KILO_MODEL = process.env.KILO_GATEWAY_MODEL ?? "kilo-auto/free";
+const POLLINATIONS_ENDPOINT =
+  process.env.POLLINATIONS_URL?.replace(/\/$/, "") ?? "https://text.pollinations.ai/openai";
+const POLLINATIONS_MODEL = process.env.POLLINATIONS_MODEL ?? "openai-fast";
 
 export async function askAi(options: { system: string; user: string; order?: AiProvider[]; timeoutMs?: number }): Promise<AiResult> {
   const order = options.order ?? ["kilo", "pollinations"];
