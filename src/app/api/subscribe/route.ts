@@ -2,8 +2,30 @@ import { db } from "@/db";
 import { subscribers } from "@/db/schema";
 import { ensureRuntimeTables } from "@/db/seed";
 import { rateLimit } from "@/lib/rate-limit";
+import { parseJsonBody, z } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
+
+const SUCCESS_MESSAGE =
+  "Pronto! Você entrou na lista do Rea Brasil LB. Sem spam: só prompts e construções novas.";
+
+const subscribeSchema = z
+  .unknown()
+  .transform((value) => {
+    const payload = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+    return {
+      honeypot: Boolean(payload.website),
+      email: String(payload.email ?? "").trim().toLowerCase().slice(0, 254),
+    };
+  })
+  .superRefine((data, ctx) => {
+    // O honeypot (campo "website" preenchido) ignora a validação de e-mail:
+    // a rota responde sucesso sem gravar nada no banco.
+    if (data.honeypot) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.email)) {
+      ctx.addIssue({ code: "custom", message: "Informe um e-mail válido." });
+    }
+  });
 
 export async function POST(request: Request) {
   const limit = rateLimit(request, "subscribe", 6, 300_000);
@@ -14,32 +36,19 @@ export async function POST(request: Request) {
     );
   }
 
-  let payload: Record<string, unknown>;
-  try {
-    payload = (await request.json()) as Record<string, unknown>;
-  } catch {
-    return Response.json({ error: "Envie um JSON válido." }, { status: 400 });
+  const parsed = await parseJsonBody(request, subscribeSchema);
+  if (!parsed.ok) return parsed.response;
+
+  if (parsed.data.honeypot) {
+    return Response.json({ message: SUCCESS_MESSAGE });
   }
 
-  if (payload.website) {
-    return Response.json({
-      message:
-        "Pronto! Você entrou na lista do Rea Brasil LB. Sem spam: só prompts e construções novas.",
-    });
-  }
-
-  const email = String(payload.email ?? "").trim().toLowerCase().slice(0, 254);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-    return Response.json({ error: "Informe um e-mail válido." }, { status: 400 });
-  }
+  const { email } = parsed.data;
 
   try {
     await ensureRuntimeTables();
     await db.insert(subscribers).values({ email }).onConflictDoNothing();
-    return Response.json({
-      message:
-        "Pronto! Você entrou na lista do Rea Brasil LB. Sem spam: só prompts e construções novas.",
-    });
+    return Response.json({ message: SUCCESS_MESSAGE });
   } catch {
     return Response.json(
       { error: "Não conseguimos salvar seu e-mail agora. Tente novamente." },
