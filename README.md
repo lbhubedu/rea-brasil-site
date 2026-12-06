@@ -42,8 +42,12 @@ npm run build       # build de produção (funciona sem DATABASE_URL)
 npm run db:push     # opcional: aplica schema via drizzle-kit
 ```
 
-Testes E2E (requer servidor rodando com PostgreSQL e `@playwright/test` instalado):
+Testes E2E com Playwright. O `playwright.config.ts` sobe o servidor automaticamente (`npm run build && npm run start`, que funciona sem `DATABASE_URL`), então basta instalar as dependências e os navegadores:
 
 ```bash
-npx playwright test tests/reap.spec.ts
+npm ci                      # instala dependências (inclui @playwright/test)
+npx playwright install      # baixa os navegadores do Playwright
+npm run test                # executa tests/reap.spec.ts
 ```
+
+Para apontar os testes a um servidor já em execução, defina `TEST_BASE_URL`.
