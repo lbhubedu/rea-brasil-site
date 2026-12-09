@@ -1,6 +1,7 @@
 // Limitador fixo em memória, por instância. É uma proteção de melhor esforço:
-// em serverless cada instância tem seu próprio contador. A Vercel também
-// oferece regra de rate limit no WAF, configurada por projeto (ver README).
+// em serverless cada instância tem seu próprio contador. A proteção real em
+// produção vem da regra de rate limit do WAF da Vercel, configurada por
+// projeto (ver seção "Rate limiting" no README).
 type Bucket = { count: number; resetAt: number };
 
 const globalForLimiter = globalThis as typeof globalThis & { __reaBrasilRateBuckets?: Map<string, Bucket> };

@@ -47,3 +47,16 @@ Testes E2E (requer servidor rodando com PostgreSQL e `@playwright/test` instalad
 ```bash
 npx playwright test tests/reap.spec.ts
 ```
+
+## Rate limiting
+
+O limitador em memória (`src/lib/rate-limit.ts`) é uma proteção de melhor esforço, por instância. Em ambiente serverless (Vercel), cada instância mantém seu próprio contador, então o limite global efetivo passa a ser um múltiplo do valor configurado conforme o número de instâncias ativas. Ou seja, ele não garante um limite global confiável e serve apenas como barreira local contra rajadas.
+
+A proteção real em produção vem de uma regra de rate limit do WAF da Vercel, configurada por projeto no painel da Vercel (Firewall / rate limiting). Esse é o caminho oficial para limitar requisições de forma consistente em todas as instâncias.
+
+Limites configurados hoje no app, para referência:
+
+| Rota | Limite |
+| --- | --- |
+| `/api/generate` | 6 requisições por minuto por IP |
+| `/api/subscribe` | 6 requisições por 5 minutos por IP |
