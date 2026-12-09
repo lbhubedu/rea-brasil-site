@@ -110,7 +110,8 @@ export async function POST(request: Request) {
   if (templateSlug) {
     try {
       template = await getPromptBySlug(templateSlug);
-    } catch {
+    } catch (error) {
+      console.error("[api/generate] falha ao carregar modelo base", error);
       template = null;
     }
   }
@@ -174,7 +175,8 @@ export async function POST(request: Request) {
         })
         .returning({ id: generatedPrompts.id });
       id = saved?.id ?? null;
-    } catch {
+    } catch (error) {
+      console.error("[api/generate] falha ao salvar prompt gerado", error);
       id = null;
     }
   }

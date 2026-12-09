@@ -40,7 +40,8 @@ export async function POST(request: Request) {
       message:
         "Pronto! Você entrou na lista do Rea Brasil LB. Sem spam: só prompts e construções novas.",
     });
-  } catch {
+  } catch (error) {
+    console.error("[api/subscribe] falha ao salvar inscrição", error);
     return Response.json(
       { error: "Não conseguimos salvar seu e-mail agora. Tente novamente." },
       { status: 500 },

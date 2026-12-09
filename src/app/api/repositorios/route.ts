@@ -44,7 +44,8 @@ export async function GET(request: Request) {
       },
       { headers: { "Cache-Control": "no-store" } },
     );
-  } catch {
+  } catch (error) {
+    console.error("[api/repositorios] falha ao ler a curadoria de repositórios", error);
     return Response.json(
       { error: "Não foi possível ler a curadoria de repositórios." },
       { status: 500 },
