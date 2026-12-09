@@ -218,6 +218,11 @@ export async function generatePromptWithAi(options: {
     }
   }
 
+  console.warn(
+    "[lib/ai] provedores de IA indisponíveis, usando o motor local",
+    problems.join(" · "),
+  );
+
   return {
     prompt: base,
     provider: "template",

@@ -20,7 +20,8 @@ export async function GET(request: Request) {
       { total: items.length, sources, items },
       { headers: { "Cache-Control": "no-store" } },
     );
-  } catch {
+  } catch (error) {
+    console.error("[api/builds] falha ao ler o catálogo de construções", error);
     return Response.json({ error: "Não foi possível ler o catálogo." }, { status: 500 });
   }
 }

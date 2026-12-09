@@ -20,7 +20,8 @@ export async function GET(request: Request) {
         "Cache-Control": "no-store",
       },
     });
-  } catch {
+  } catch (error) {
+    console.error("[api/prompts/exportar] falha ao montar o arquivo de exportação", error);
     return Response.json(
       { erro: "Não foi possível montar o arquivo. Tente novamente." },
       { status: 503 },
