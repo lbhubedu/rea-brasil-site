@@ -49,7 +49,8 @@ export async function POST(request: Request) {
     await ensureRuntimeTables();
     await db.insert(subscribers).values({ email }).onConflictDoNothing();
     return Response.json({ message: SUCCESS_MESSAGE });
-  } catch {
+  } catch (error) {
+    console.error("[api/subscribe] falha ao salvar inscrição", error);
     return Response.json(
       { error: "Não conseguimos salvar seu e-mail agora. Tente novamente." },
       { status: 500 },
