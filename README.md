@@ -38,6 +38,7 @@ npm ci              # instala dependências fixadas
 npm run dev         # servidor local
 npm run lint        # eslint
 npm run typecheck   # tsc --noEmit
+npm run test:unit   # testes unitários (Vitest)
 npm run build       # build de produção (funciona sem DATABASE_URL)
 npm run db:push     # opcional: aplica schema via drizzle-kit
 ```

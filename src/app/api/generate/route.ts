@@ -13,6 +13,8 @@ import {
 import { generatePromptWithAi, type RequestedProvider } from "@/lib/ai";
 import { getPromptBySlug } from "@/lib/data";
 import { rateLimit } from "@/lib/rate-limit";
+import { describeDbError } from "@/lib/safe-error";
+import { parseJsonBody, z } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -29,6 +31,71 @@ function values(options: readonly { value: string }[]): string[] {
   return options.map((option) => option.value);
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+const generateSchema = z
+  .unknown()
+  .superRefine((value, ctx) => {
+    if (!isPlainObject(value)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Envie os campos do formulário em um objeto JSON.",
+        fatal: true,
+      });
+      return z.NEVER;
+    }
+  })
+  .transform((value) => {
+    const payload = value as Record<string, unknown>;
+    return {
+      targetName: String(payload.targetName ?? "").trim(),
+      targetType: String(payload.targetType ?? "site"),
+      goal: String(payload.goal ?? "entender-funcionalidade"),
+      level: String(payload.level ?? "leigo"),
+      provider: String(payload.provider ?? "auto") as RequestedProvider,
+      focus: String(payload.focus ?? "").trim(),
+      stack: String(payload.stack ?? "").trim(),
+      templateSlug: String(payload.templateSlug ?? "").trim(),
+      authorization: payload.authorization === true,
+    };
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.targetName.length > 160 ||
+      data.focus.length > 1200 ||
+      data.stack.length > 300 ||
+      data.templateSlug.length > 200
+    ) {
+      ctx.addIssue({ code: "custom", message: "O texto é longo demais. Resuma os dados do projeto." });
+      return;
+    }
+    if (data.targetName.length < 2) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Diga o nome do app, site ou programa que você quer investigar.",
+      });
+      return;
+    }
+    if (!values(targetTypes).includes(data.targetType)) {
+      ctx.addIssue({ code: "custom", message: "Tipo de alvo inválido." });
+      return;
+    }
+    if (!values(goalOptions).includes(data.goal)) {
+      ctx.addIssue({ code: "custom", message: "Objetivo inválido." });
+      return;
+    }
+    if (!values(levelOptions).includes(data.level)) {
+      ctx.addIssue({ code: "custom", message: "Nível inválido." });
+      return;
+    }
+    if (!allowedProviders.includes(data.provider)) {
+      ctx.addIssue({ code: "custom", message: "Provedor inválido." });
+      return;
+    }
+  });
+
 export async function POST(request: Request) {
   const limit = rateLimit(request, "generate", 6, 60_000);
   if (!limit.ok) {
@@ -41,59 +108,11 @@ export async function POST(request: Request) {
     );
   }
 
-  let payload: Record<string, unknown>;
-  try {
-    payload = (await request.json()) as Record<string, unknown>;
-  } catch {
-    return Response.json({ error: "Envie um JSON válido." }, { status: 400 });
-  }
+  const parsed = await parseJsonBody(request, generateSchema);
+  if (!parsed.ok) return parsed.response;
 
-  if (!payload || typeof payload !== "object" || Array.isArray(payload))
-    return Response.json(
-      { error: "Envie os campos do formulário em um objeto JSON." },
-      { status: 400 },
-    );
-
-  const targetName = String(payload.targetName ?? "").trim();
-  const targetType = String(payload.targetType ?? "site");
-  const goal = String(payload.goal ?? "entender-funcionalidade");
-  const level = String(payload.level ?? "leigo");
-  const provider = String(payload.provider ?? "auto") as RequestedProvider;
-  const focus = String(payload.focus ?? "").trim();
-  const stack = String(payload.stack ?? "").trim();
-  const templateSlug = String(payload.templateSlug ?? "").trim();
-  const authorization = payload.authorization === true;
-
-  if (
-    targetName.length > 160 ||
-    focus.length > 1200 ||
-    stack.length > 300 ||
-    templateSlug.length > 200
-  )
-    return Response.json(
-      { error: "O texto é longo demais. Resuma os dados do projeto." },
-      { status: 400 },
-    );
-  if (targetName.length < 2) {
-    return Response.json(
-      {
-        error: "Diga o nome do app, site ou programa que você quer investigar.",
-      },
-      { status: 400 },
-    );
-  }
-  if (!values(targetTypes).includes(targetType)) {
-    return Response.json({ error: "Tipo de alvo inválido." }, { status: 400 });
-  }
-  if (!values(goalOptions).includes(goal)) {
-    return Response.json({ error: "Objetivo inválido." }, { status: 400 });
-  }
-  if (!values(levelOptions).includes(level)) {
-    return Response.json({ error: "Nível inválido." }, { status: 400 });
-  }
-  if (!allowedProviders.includes(provider)) {
-    return Response.json({ error: "Provedor inválido." }, { status: 400 });
-  }
+  const { targetName, targetType, goal, level, provider, focus, stack, templateSlug, authorization } =
+    parsed.data;
 
   const input: GeneratorInput = {
     targetName,
@@ -110,7 +129,8 @@ export async function POST(request: Request) {
   if (templateSlug) {
     try {
       template = await getPromptBySlug(templateSlug);
-    } catch {
+    } catch (error) {
+      console.error("[api/generate] falha ao carregar modelo base", error);
       template = null;
     }
   }
@@ -174,7 +194,8 @@ export async function POST(request: Request) {
         })
         .returning({ id: generatedPrompts.id });
       id = saved?.id ?? null;
-    } catch {
+    } catch (error) {
+      console.error("[api/generate] falha ao salvar prompt gerado", describeDbError(error));
       id = null;
     }
   }

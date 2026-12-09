@@ -3,6 +3,7 @@ import { submissions } from "@/db/schema";
 import { ensureRuntimeTables } from "@/db/seed";
 import { getCategoriesWithCounts } from "@/lib/data";
 import { rateLimit } from "@/lib/rate-limit";
+import { describeDbError } from "@/lib/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,8 @@ export async function GET() {
       },
       { headers: { "Cache-Control": "no-store" } },
     );
-  } catch {
+  } catch (error) {
+    console.error("[api/submissions] falha ao ler o catálogo de categorias", error);
     return Response.json({ error: "Catálogo indisponível." }, { status: 500 });
   }
 }
@@ -93,7 +95,8 @@ export async function POST(request: Request) {
       },
       { status: 201 },
     );
-  } catch {
+  } catch (error) {
+    console.error("[api/submissions] falha ao salvar construção enviada", describeDbError(error));
     return Response.json(
       { error: "Não conseguimos salvar agora. Tente novamente em instantes." },
       { status: 500 },
