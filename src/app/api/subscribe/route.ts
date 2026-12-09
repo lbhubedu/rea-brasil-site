@@ -2,6 +2,7 @@ import { db } from "@/db";
 import { subscribers } from "@/db/schema";
 import { ensureRuntimeTables } from "@/db/seed";
 import { rateLimit } from "@/lib/rate-limit";
+import { describeDbError } from "@/lib/safe-error";
 import { parseJsonBody, z } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
     await db.insert(subscribers).values({ email }).onConflictDoNothing();
     return Response.json({ message: SUCCESS_MESSAGE });
   } catch (error) {
-    console.error("[api/subscribe] falha ao salvar inscrição", error);
+    console.error("[api/subscribe] falha ao salvar inscrição", describeDbError(error));
     return Response.json(
       { error: "Não conseguimos salvar seu e-mail agora. Tente novamente." },
       { status: 500 },

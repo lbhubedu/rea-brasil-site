@@ -13,6 +13,7 @@ import {
 import { generatePromptWithAi, type RequestedProvider } from "@/lib/ai";
 import { getPromptBySlug } from "@/lib/data";
 import { rateLimit } from "@/lib/rate-limit";
+import { describeDbError } from "@/lib/safe-error";
 import { parseJsonBody, z } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -194,7 +195,7 @@ export async function POST(request: Request) {
         .returning({ id: generatedPrompts.id });
       id = saved?.id ?? null;
     } catch (error) {
-      console.error("[api/generate] falha ao salvar prompt gerado", error);
+      console.error("[api/generate] falha ao salvar prompt gerado", describeDbError(error));
       id = null;
     }
   }
