@@ -1,3 +1,5 @@
+import { inspect } from "node:util";
+import { DrizzleQueryError } from "drizzle-orm/errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
@@ -67,7 +69,15 @@ describe("POST /api/subscribe", () => {
 
   it("falha no banco devolve 500 e registra o erro sem expor o e-mail", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    mocks.onConflictDoNothing.mockRejectedValue(new Error("conexão recusada"));
+    // Erro real do Drizzle 0.45: a mensagem inclui "params: <email>".
+    const cause = Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:5432"), { code: "ECONNREFUSED" });
+    const failure = new DrizzleQueryError(
+      'insert into "subscribers" ("email") values ($1) on conflict do nothing',
+      ["pessoa@example.com"],
+      cause,
+    );
+    expect(failure.message).toContain("pessoa@example.com");
+    mocks.onConflictDoNothing.mockRejectedValue(failure);
 
     const response = await POST(subscribeRequest({ email: "pessoa@example.com" }));
 
@@ -77,10 +87,14 @@ describe("POST /api/subscribe", () => {
     });
     expect(error).toHaveBeenCalledTimes(1);
     expect(error.mock.calls[0][0]).toBe("[api/subscribe] falha ao salvar inscrição");
-    const logged = error.mock.calls[0]
-      .map((argument) => (argument instanceof Error ? `${argument.message} ${argument.stack}` : String(argument)))
-      .join(" ");
-    expect(logged).not.toContain("pessoa@example.com");
+    // O log ainda ajuda no diagnóstico: tipo do erro, SQL com placeholder e código da causa.
+    expect(error.mock.calls[0][1]).toEqual({
+      name: "DrizzleQueryError",
+      query: 'insert into "subscribers" ("email") values ($1) on conflict do nothing',
+      cause: { name: "Error", message: "connect ECONNREFUSED 127.0.0.1:5432", code: "ECONNREFUSED", cause: undefined },
+    });
+    // inspect percorre objetos, causas aninhadas e stacks, então pega o e-mail em qualquer lugar do log.
+    expect(inspect(error.mock.calls[0], { depth: null })).not.toContain("pessoa@example.com");
   });
 
   it("bloqueia a 7ª tentativa do mesmo IP com 429 e Retry-After", async () => {
